@@ -2,6 +2,7 @@ package tlwpa4220_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -47,7 +48,9 @@ func TestWirelessStatistics_Success(t *testing.T) {
 			t.Errorf("unexpected path: %s", r.URL.String())
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		if err := json.NewEncoder(w).Encode(response); err != nil {
+			t.Errorf("encoding response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -131,7 +134,9 @@ func TestPowerLineStatistics_Success(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(response)
+		if err := json.NewEncoder(w).Encode(response); err != nil {
+			t.Errorf("encoding response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -250,4 +255,57 @@ func TestRequestHeaders(t *testing.T) {
 
 	client := newTestClient(srv.URL)
 	_ = client.Reboot()
+}
+
+func TestPowerLineStatistics_APIError(t *testing.T) {
+	t.Parallel()
+	// The device answers HTTP 200 with success=false while it is busy
+	// negotiating with a paired adapter.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"timeout":false,"success":false,"errorcode":"timeout"}`))
+	}))
+	defer srv.Close()
+
+	client := newTestClient(srv.URL)
+	_, err := client.PowerLineStatistics()
+	if err == nil {
+		t.Fatal("expected error for success=false, got nil")
+	}
+	if !errors.Is(err, tlwpa4220.ErrDeviceTimeout) {
+		t.Fatalf("expected ErrDeviceTimeout, got %v", err)
+	}
+}
+
+func TestPowerLineStatistics_SuccessFalseWithoutErrorcode(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":false}`))
+	}))
+	defer srv.Close()
+
+	client := newTestClient(srv.URL)
+	_, err := client.PowerLineStatistics()
+	if err == nil {
+		t.Fatal("expected error for success=false, got nil")
+	}
+}
+
+func TestWirelessStatistics_APIError(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"success":false,"errorcode":"timeout"}`))
+	}))
+	defer srv.Close()
+
+	client := newTestClient(srv.URL)
+	_, err := client.WirelessStatistics()
+	if err == nil {
+		t.Fatal("expected error for success=false, got nil")
+	}
+	if !errors.Is(err, tlwpa4220.ErrDeviceTimeout) {
+		t.Fatalf("expected ErrDeviceTimeout, got %v", err)
+	}
 }
