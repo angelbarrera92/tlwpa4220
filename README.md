@@ -11,6 +11,12 @@ The TL-WPA4220 runs a minimal embedded HTTP server with very limited concurrency
 - Requests are made **sequentially**, never concurrently
 - A configurable delay (`-request-delay`, default `1s`) is inserted between requests
 - The scrape interval (`-interval`, default `30s`) is intentionally conservative
+- The device answers **HTTP 200 even for failed operations** (`{"success": false, "errorcode": "timeout"}`). The client treats those responses as errors, so `scrape_success{endpoint="..."}` drops to `0` instead of publishing an empty (and misleading) data set.
+
+Known firmware quirks:
+
+- `tx_rate` sometimes reads `"0"` while the link is still passing traffic (the peer statistics are stale after a renegotiation). `rx_rate` keeps reporting in that state, so alert on `max(tx_rate, rx_rate)` rather than on `tx_rate` alone.
+- `rxpkts`/`txpkts` per wireless client are always `"0"`, and `ip`/`devName` can read `"Unknown"`.
 
 ## Usage
 
@@ -145,8 +151,9 @@ count(connected_devices)
 # Alert when a scrape fails
 scrape_success == 0
 
-# Powerline TX rate for all adapters
-powerline_device_tx_rate
+# Powerline throughput for all adapters (TX alone can read 0 after a
+# renegotiation even though the link still works)
+max(powerline_device_tx_rate, powerline_device_rx_rate)
 
 # Connected devices by band
 count(connected_devices) by (type)
