@@ -7,8 +7,8 @@ on:
       - "*"
 
 permissions:
-  contents: read
-  packages: write
+  contents: write # create the GitHub release
+  packages: write # push to ghcr.io
 
 jobs:
   release:
