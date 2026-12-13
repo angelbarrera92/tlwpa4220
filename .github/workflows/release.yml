@@ -4,28 +4,32 @@ name: Release
 on:
   push:
     tags:
-      - '*'
+      - "*"
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Build the binary
         run: |
           COMMIT=${{ github.sha }} \
           DATE=$(date --iso-8601=seconds) \
           VERSION=${{ github.ref_name }} make build
       - name: Build and push container image
-        uses: macbre/push-to-ghcr@v17
+        uses: macbre/push-to-ghcr@v19
         with:
           image_name: ${{ github.repository }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           dockerfile: build/container/Dockerfile
           image_tag: ${{ github.ref_name }}
       - name: Build and push latest container image
-        uses: macbre/push-to-ghcr@v17
+        uses: macbre/push-to-ghcr@v19
         with:
           image_name: ${{ github.repository }}
           github_token: ${{ secrets.GITHUB_TOKEN }}

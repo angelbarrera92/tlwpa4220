@@ -1,9 +1,16 @@
 package serve
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+)
+
+const (
+	expectedMacColon = "AA:BB:CC:DD:EE:FF"
+	testPasswordFlag = "--password=secret"
+	testDeviceIPFlag = "--device-ip=192.168.1.254"
 )
 
 func TestFormatMac(t *testing.T) {
@@ -12,9 +19,9 @@ func TestFormatMac(t *testing.T) {
 		input    string
 		expected string
 	}{
-		{"AA-BB-CC-DD-EE-FF", "AA:BB:CC:DD:EE:FF"},
+		{"AA-BB-CC-DD-EE-FF", expectedMacColon},
 		{"aa-bb-cc-dd-ee-ff", "aa:bb:cc:dd:ee:ff"},
-		{"AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:FF"}, // already colons
+		{"AA:BB:CC:DD:EE:FF", expectedMacColon}, // already colons
 		{"", ""},
 	}
 
@@ -29,7 +36,7 @@ func TestFormatMac(t *testing.T) {
 func TestParse_MissingDeviceIP(t *testing.T) {
 	t.Parallel()
 	cmd := NewServeMetricsSubCommand()
-	err := cmd.Parse([]string{"--password=secret"})
+	err := cmd.Parse([]string{testPasswordFlag})
 	if err == nil {
 		t.Fatal("expected error for missing device-ip, got nil")
 	}
@@ -38,7 +45,7 @@ func TestParse_MissingDeviceIP(t *testing.T) {
 func TestParse_MissingPassword(t *testing.T) {
 	t.Parallel()
 	cmd := NewServeMetricsSubCommand()
-	err := cmd.Parse([]string{"--device-ip=192.168.1.254"})
+	err := cmd.Parse([]string{testDeviceIPFlag})
 	if err == nil {
 		t.Fatal("expected error for missing password, got nil")
 	}
@@ -57,8 +64,8 @@ func TestParse_AllFlags(t *testing.T) {
 	t.Parallel()
 	cmd := NewServeMetricsSubCommand()
 	err := cmd.Parse([]string{
-		"--device-ip=192.168.1.254",
-		"--password=secret",
+		testDeviceIPFlag,
+		testPasswordFlag,
 		"--username=myadmin",
 		"--host=127.0.0.1",
 		"--port=9090",
@@ -77,7 +84,7 @@ func TestHealthzEndpoint(t *testing.T) {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 

@@ -24,36 +24,45 @@ const (
 	readHeaderTimeout   = 3 * time.Second
 )
 
+// Label names shared by the wireless device metrics.
+const (
+	labelMac        = "mac"
+	labelIP         = "ip"
+	labelDevName    = "devname"
+	labelType       = "type"
+	labelEncryption = "encryption"
+)
+
 var (
 	powerLineDevices = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "powerline_device",
 		Help: "Powerline device status (1=on, 0=off)",
-	}, []string{"mac"})
+	}, []string{labelMac})
 
 	powerLineDeviceTxpkts = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "powerline_device_tx_rate",
 		Help: "Powerline device TX rate in Mbps",
-	}, []string{"mac"})
+	}, []string{labelMac})
 
 	powerLineDeviceRxpkts = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "powerline_device_rx_rate",
 		Help: "Powerline device RX rate in Mbps",
-	}, []string{"mac"})
+	}, []string{labelMac})
 
 	devices = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "connected_devices",
 		Help: "Wireless devices currently connected (1=connected)",
-	}, []string{"mac", "ip", "devname", "type", "encryption"})
+	}, []string{labelMac, labelIP, labelDevName, labelType, labelEncryption})
 
 	txpkts = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "connected_devices_txpkts",
 		Help: "Transmitted packets per connected wireless device",
-	}, []string{"mac", "ip", "devname", "type", "encryption"})
+	}, []string{labelMac, labelIP, labelDevName, labelType, labelEncryption})
 
 	rxpkts = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "connected_devices_rxpkts",
 		Help: "Received packets per connected wireless device",
-	}, []string{"mac", "ip", "devname", "type", "encryption"})
+	}, []string{labelMac, labelIP, labelDevName, labelType, labelEncryption})
 
 	scrapeSuccess = promauto.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "scrape_success",

@@ -16,6 +16,9 @@ on:
   pull_request:
     branches: [master, main]
 
+permissions:
+  contents: read
+
 ###############
 # Set the Job #
 ###############
@@ -34,7 +37,7 @@ jobs:
       # Checkout the code base #
       ##########################
       - name: Checkout Code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           # Full git history is needed to get a proper
           # list of changed files within `super-linter`
@@ -44,14 +47,17 @@ jobs:
       # Run Go linter (golangci-lint) #
       ################################
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          version: v2.16.0
+
+      - name: Run tests
+        run: go test ./...
 
       ################################
       # Run Linter against code base #
@@ -62,4 +68,9 @@ jobs:
           VALIDATE_ALL_CODEBASE: false
           DEFAULT_BRANCH: main
           VALIDATE_GO: false
+          # The Go toolchain bundled with super-linter (1.23) cannot load a
+          # go.mod that requires Go 1.26; golangci-lint and `go test` run above.
+          VALIDATE_GO_MODULES: false
+          # Go duplication is covered by golangci-lint (dupl).
+          VALIDATE_JSCPD: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

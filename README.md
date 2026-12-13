@@ -11,6 +11,12 @@ The TL-WPA4220 runs a minimal embedded HTTP server with very limited concurrency
 - Requests are made **sequentially**, never concurrently
 - A configurable delay (`-request-delay`, default `1s`) is inserted between requests
 - The scrape interval (`-interval`, default `30s`) is intentionally conservative
+- The device answers **HTTP 200 even for failed operations** (`{"success": false, "errorcode": "timeout"}`). The client treats those responses as errors, so `scrape_success{endpoint="..."}` drops to `0` instead of publishing an empty (and misleading) data set.
+
+Known firmware quirks:
+
+- `tx_rate` sometimes reads `"0"` while the link is still passing traffic (the peer statistics are stale after a renegotiation). `rx_rate` keeps reporting in that state, so alert on `max(tx_rate, rx_rate)` rather than on `tx_rate` alone.
+- `rxpkts`/`txpkts` per wireless client are always `"0"`, and `ip`/`devName` can read `"Unknown"`.
 
 ## Usage
 
@@ -86,15 +92,15 @@ Available subcommands:
 
 All flags:
 
-| Flag | Default | Description |
-|---|---|---|
-| `-device-ip` | *(required)* | IP address of the TL-WPA4220 |
-| `-password` | *(required)* | Device admin password |
-| `-username` | `admin` | Device admin username |
-| `-host` | `0.0.0.0` | Host to listen on |
-| `-port` | `8080` | Port to listen on |
-| `-interval` | `30s` | Interval between full collection cycles |
-| `-request-delay` | `1s` | Delay between consecutive HTTP requests to the device |
+| Flag             | Default      | Description                                           |
+| ---------------- | ------------ | ----------------------------------------------------- |
+| `-device-ip`     | _(required)_ | IP address of the TL-WPA4220                          |
+| `-password`      | _(required)_ | Device admin password                                 |
+| `-username`      | `admin`      | Device admin username                                 |
+| `-host`          | `0.0.0.0`    | Host to listen on                                     |
+| `-port`          | `8080`       | Port to listen on                                     |
+| `-interval`      | `30s`        | Interval between full collection cycles               |
+| `-request-delay` | `1s`         | Delay between consecutive HTTP requests to the device |
 
 #### Endpoints
 
@@ -103,21 +109,21 @@ All flags:
 
 #### Metrics
 
-| Metric | Labels | Description |
-|---|---|---|
-| `scrape_success` | `endpoint` (`wireless`, `powerline`) | `1` if the last scrape succeeded, `0` otherwise |
-| `connected_devices` | `mac`, `ip`, `devname`, `type`, `encryption` | `1` for each currently connected wireless device |
+| Metric                     | Labels                                       | Description                                                             |
+| -------------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
+| `scrape_success`           | `endpoint` (`wireless`, `powerline`)         | `1` if the last scrape succeeded, `0` otherwise                         |
+| `connected_devices`        | `mac`, `ip`, `devname`, `type`, `encryption` | `1` for each currently connected wireless device                        |
 | `connected_devices_txpkts` | `mac`, `ip`, `devname`, `type`, `encryption` | Transmitted packets (always `0` on current firmware — known device bug) |
-| `connected_devices_rxpkts` | `mac`, `ip`, `devname`, `type`, `encryption` | Received packets (always `0` on current firmware — known device bug) |
-| `powerline_device` | `mac` | `1` if the powerline adapter is online, `0` otherwise |
-| `powerline_device_tx_rate` | `mac` | Powerline TX rate in Mbps |
-| `powerline_device_rx_rate` | `mac` | Powerline RX rate in Mbps |
+| `connected_devices_rxpkts` | `mac`, `ip`, `devname`, `type`, `encryption` | Received packets (always `0` on current firmware — known device bug)    |
+| `powerline_device`         | `mac`                                        | `1` if the powerline adapter is online, `0` otherwise                   |
+| `powerline_device_tx_rate` | `mac`                                        | Powerline TX rate in Mbps                                               |
+| `powerline_device_rx_rate` | `mac`                                        | Powerline RX rate in Mbps                                               |
 
 > **Note:** `connected_devices_txpkts` and `connected_devices_rxpkts` are always `0` due to a firmware bug in the TL-WPA4220 — the device never populates these counters in its API response.
 
 Example output:
 
-```
+```text
 # HELP scrape_success Whether the last scrape of the given endpoint succeeded (1=success, 0=failure)
 # TYPE scrape_success gauge
 scrape_success{endpoint="powerline"} 1
@@ -145,8 +151,9 @@ count(connected_devices)
 # Alert when a scrape fails
 scrape_success == 0
 
-# Powerline TX rate for all adapters
-powerline_device_tx_rate
+# Powerline throughput for all adapters (TX alone can read 0 after a
+# renegotiation even though the link still works)
+max(powerline_device_tx_rate, powerline_device_rx_rate)
 
 # Connected devices by band
 count(connected_devices) by (type)
@@ -174,6 +181,7 @@ docker compose up -d
 ```
 
 This starts:
+
 - The exporter on port `8080`
 - Prometheus on port `9090`
 - Grafana on port `3000` (default credentials: `admin` / `admin`)

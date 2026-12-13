@@ -8,7 +8,7 @@ const (
 var (
 	// RebootParams are the parameters for the reboot request.
 	RebootParams = map[string][]string{
-		"operation": {"write"},
+		operationParam: {"write"},
 	}
 )
 
