@@ -16,6 +16,9 @@ on:
   pull_request:
     branches: [master, main]
 
+permissions:
+  contents: read
+
 ###############
 # Set the Job #
 ###############
@@ -53,6 +56,9 @@ jobs:
         with:
           version: v2.16.0
 
+      - name: Run tests
+        run: go test ./...
+
       ################################
       # Run Linter against code base #
       ################################
@@ -62,4 +68,9 @@ jobs:
           VALIDATE_ALL_CODEBASE: false
           DEFAULT_BRANCH: main
           VALIDATE_GO: false
+          # The Go toolchain bundled with super-linter (1.23) cannot load a
+          # go.mod that requires Go 1.26; golangci-lint and `go test` run above.
+          VALIDATE_GO_MODULES: false
+          # Go duplication is covered by golangci-lint (dupl).
+          VALIDATE_JSCPD: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
