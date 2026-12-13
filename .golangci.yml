@@ -10,6 +10,7 @@ linters:
     - nlreturn
     - godot
     - exhaustruct
+    - exhaustruct_v5
     - varnamelen
     - gochecknoglobals
     - cyclop
@@ -17,6 +18,7 @@ linters:
     - gocognit
     - maintidx
     - depguard
+    - gomodguard
     - forbidigo
     - err113
     - mnd
@@ -24,6 +26,7 @@ linters:
     - lll
     - tagliatelle
     - funcorder
+    - noinlineerr
     - wrapcheck
     - perfsprint
     - testpackage
