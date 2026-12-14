@@ -15,7 +15,7 @@ The TL-WPA4220 runs a minimal embedded HTTP server with very limited concurrency
 
 Known firmware quirks:
 
-- `tx_rate` sometimes reads `"0"` while the link is still passing traffic (the peer statistics are stale after a renegotiation). `rx_rate` keeps reporting in that state, so alert on `max(tx_rate, rx_rate)` rather than on `tx_rate` alone.
+- `tx_rate` sometimes reads `"0"` while the link is still passing traffic (the peer statistics are stale after a renegotiation). `rx_rate` keeps reporting in that state, so compute the per-adapter maximum with `(powerline_device_tx_rate > powerline_device_rx_rate or powerline_device_rx_rate)` rather than alerting on `tx_rate` alone. See [docs/tx-rate-zero.md](docs/tx-rate-zero.md) for the full firmware investigation.
 - `rxpkts`/`txpkts` per wireless client are always `"0"`, and `ip`/`devName` can read `"Unknown"`.
 
 ## Usage
@@ -153,7 +153,7 @@ scrape_success == 0
 
 # Powerline throughput for all adapters (TX alone can read 0 after a
 # renegotiation even though the link still works)
-max(powerline_device_tx_rate, powerline_device_rx_rate)
+(powerline_device_tx_rate > powerline_device_rx_rate or powerline_device_rx_rate)
 
 # Connected devices by band
 count(connected_devices) by (type)
